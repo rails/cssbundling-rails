@@ -36,16 +36,21 @@ module Cssbundling
     }.freeze
 
     def self.detect(root)
+      detect_from_files(root) || detect_by_executable || :yarn
+    end
+
+    def detect_from_files(root)
       if root.join("bun.lock").exist? || root.join("bun.lockb").exist? || root.join("bun.config.js").exist?
         :bun
       elsif root.join("pnpm-lock.yaml").exist?
         :pnpm
       elsif root.join("package-lock.json").exist?
         :npm
-      else
-        detect_by_executable || :yarn
+      elsif root.join("yarn.lock").exist?
+        :yarn
       end
     end
+    private :detect_from_files
 
     def detect_by_executable
       %i[ bun yarn pnpm npm ].each do |exe|
@@ -57,6 +62,10 @@ module Cssbundling
 
     def package_manager
       @package_manager ||= PackageManager.detect(project_root)
+    end
+
+    def select_for_install # :nodoc:
+      @package_manager = detect_from_files(project_root) || :yarn
     end
 
     def add_command(package, dev: false)
@@ -75,7 +84,7 @@ module Cssbundling
       package_build_command = MANAGERS.dig(package_manager, :build)
 
       if with_watch
-        if package_manager == :npm || package_manager == :pnpm
+        if package_manager == :npm
           package_build_command += " -- --watch"
         else
           package_build_command += " --watch"
